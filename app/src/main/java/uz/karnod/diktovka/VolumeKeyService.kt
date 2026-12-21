@@ -21,20 +21,17 @@ class VolumeKeyService : AccessibilityService() {
             startActivity(intent)
         }
     }
-
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         }
     }
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() {
         handler.removeCallbacks(startLongPress)
         down = false
         activated = false
     }
-
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
         when (event.action) {
@@ -52,7 +49,11 @@ class VolumeKeyService : AccessibilityService() {
                 down = false
                 activated = false
                 if (wasActivated) {
-                    val intent = Intent(this, MainActivity::class.java).apply {\n                        action = MainActivity.ACTION_STOP\n                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)\n                    }\n                    startActivity(intent)
+                    val intent = Intent(this, MainActivity::class.java).apply {
+                        action = MainActivity.ACTION_STOP
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                    startActivity(intent)
                     return true
                 }
             }
