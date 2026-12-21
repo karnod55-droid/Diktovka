@@ -52,7 +52,7 @@ class VolumeKeyService : AccessibilityService() {
                 down = false
                 activated = false
                 if (wasActivated) {
-                    sendBroadcast(Intent(MainActivity.ACTION_STOP).setPackage(packageName))
+                    val intent = Intent(this, MainActivity::class.java).apply {\n                        action = MainActivity.ACTION_STOP\n                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)\n                    }\n                    startActivity(intent)
                     return true
                 }
             }
