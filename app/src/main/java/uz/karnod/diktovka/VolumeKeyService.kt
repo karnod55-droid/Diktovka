@@ -9,18 +9,24 @@ import android.view.accessibility.AccessibilityEvent
 
 class VolumeKeyService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
-    private var down = false
-    private var activated = false
-    private val startLongPress = Runnable {
-        if (down && !activated) {
-            activated = true
+    private var tapCount = 0
+    private var pressed = false
+    private var dictationActive = false
+    private var lastKey = -1
+    private val finishTaps = Runnable {
+        val expected = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt(MainActivity.PREF_TAPS, 2)
+        if (tapCount == expected) {
+            dictationActive = !dictationActive
             val intent = Intent(this, MainActivity::class.java).apply {
-                action = MainActivity.ACTION_START
+                action = if (dictationActive) MainActivity.ACTION_START else MainActivity.ACTION_STOP
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(intent)
         }
+        tapCount = 0
+        lastKey = -1
     }
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
@@ -28,36 +34,33 @@ class VolumeKeyService : AccessibilityService() {
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() {
-        handler.removeCallbacks(startLongPress)
-        down = false
-        activated = false
+        handler.removeCallbacks(finishTaps)
+        tapCount = 0
+        pressed = false
+        lastKey = -1
     }
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        val selectedKey = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt(MainActivity.PREF_KEY, KeyEvent.KEYCODE_VOLUME_DOWN)
+        if (event.keyCode != selectedKey) return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
-                if (!down && event.repeatCount == 0) {
-                    down = true
-                    activated = false
-                    handler.postDelayed(startLongPress, 700)
+                if (!pressed && event.repeatCount == 0) {
+                    pressed = true
+                    if (lastKey != -1 && lastKey != event.keyCode) tapCount = 0
+                    lastKey = event.keyCode
                 }
-                return activated
+                return true
             }
             KeyEvent.ACTION_UP -> {
-                handler.removeCallbacks(startLongPress)
-                val wasActivated = activated
-                down = false
-                activated = false
-                if (wasActivated) {
-                    val intent = Intent(this, MainActivity::class.java).apply {
-                        action = MainActivity.ACTION_STOP
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    }
-                    startActivity(intent)
-                    return true
+                if (pressed) {
+                    pressed = false
+                    tapCount++
+                    handler.removeCallbacks(finishTaps)
+                    handler.postDelayed(finishTaps, 600)
                 }
+                return true
             }
         }
-        return activated
+        return true
     }
 }
